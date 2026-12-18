@@ -422,7 +422,7 @@ public final class HpackTest {
       hpackReader.readHeaders();
       fail();
     } catch (IOException e) {
-      assertEquals("Header index too large -2147483521", e.getMessage());
+      assertEquals("HPACK integer overflow", e.getMessage());
     }
   }
 
@@ -464,7 +464,7 @@ public final class HpackTest {
       hpackReader.readHeaders();
       fail();
     } catch (IOException e) {
-      assertEquals("Invalid dynamic table size update -2147483648", e.getMessage());
+      assertEquals("HPACK integer overflow", e.getMessage());
     }
   }
 
@@ -794,6 +794,39 @@ public final class HpackTest {
         ":path", "/index.html",
         ":authority", "www.example.com",
         "custom-key", "custom-value"), hpackReader.getAndResetHeaderList());
+  }
+
+  @Test public void overflowingIntRejected() throws IOException {
+    try {
+      newReader(byteStream(0x80, 0x80, 0x80, 0x80, 0x08)).readInt(0xff, 0x7f);
+      fail();
+    } catch (IOException e) {
+      assertEquals("HPACK integer overflow", e.getMessage());
+    }
+  }
+
+  @Test public void tooManyContinuationBytesRejected() throws IOException {
+    try {
+      newReader(byteStream(0x80, 0x80, 0x80, 0x80, 0x80, 0x01)).readInt(0x1f, 0x1f);
+      fail();
+    } catch (IOException e) {
+      assertEquals("HPACK integer overflow", e.getMessage());
+    }
+  }
+
+  @Test public void headerListSizeLimitExceeded() throws IOException {
+    bytesIn.writeByte(0x00); // Literal header with a new name.
+    bytesIn.writeByte(0x7f); // 262145, encoded with a 7-bit prefix.
+    bytesIn.writeByte(0x82);
+    bytesIn.writeByte(0xff);
+    bytesIn.writeByte(0x0f);
+
+    try {
+      hpackReader.readHeaders();
+      fail();
+    } catch (IOException e) {
+      assertEquals("Header byte count limit of 262144 exceeded", e.getMessage());
+    }
   }
 
   @Test public void readSingleByteInt() throws IOException {

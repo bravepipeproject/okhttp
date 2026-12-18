@@ -44,6 +44,12 @@ final class Hpack {
   private static final int PREFIX_6_BITS = 0x3f;
   private static final int PREFIX_7_BITS = 0x7f;
 
+  /** Maximum size of a header list, 256 KiB. This is the same as Chrome's limit. */
+  static final long HEADER_LIMIT = 256 * 1024;
+
+  /** Per-entry overhead of a header list entry, as defined by RFC 9113 section 6.5.2. */
+  private static final int HEADER_ENTRY_OVERHEAD = 32;
+
   static final Header[] STATIC_HEADER_TABLE = new Header[] {
       new Header(Header.TARGET_AUTHORITY, ""),
       new Header(Header.TARGET_METHOD, "GET"),
@@ -115,6 +121,7 @@ final class Hpack {
   static final class Reader {
 
     private final List<Header> headerList = new ArrayList<>();
+    private long headerListByteCount;
     private final BufferedSource source;
 
     private final int headerTableSizeSetting;
@@ -212,19 +219,20 @@ final class Hpack {
     public List<Header> getAndResetHeaderList() {
       List<Header> result = new ArrayList<>(headerList);
       headerList.clear();
+      headerListByteCount = 0;
       return result;
     }
 
     private void readIndexedHeader(int index) throws IOException {
       if (isStaticHeader(index)) {
         Header staticEntry = STATIC_HEADER_TABLE[index];
-        headerList.add(staticEntry);
+        addHeader(staticEntry);
       } else {
         int dynamicTableIndex = dynamicTableIndex(index - STATIC_HEADER_TABLE.length);
         if (dynamicTableIndex < 0 || dynamicTableIndex >= dynamicTable.length) {
           throw new IOException("Header index too large " + (index + 1));
         }
-        headerList.add(dynamicTable[dynamicTableIndex]);
+        addHeader(dynamicTable[dynamicTableIndex]);
       }
     }
 
@@ -236,13 +244,13 @@ final class Hpack {
     private void readLiteralHeaderWithoutIndexingIndexedName(int index) throws IOException {
       ByteString name = getName(index);
       ByteString value = readByteString();
-      headerList.add(new Header(name, value));
+      addHeader(new Header(name, value));
     }
 
     private void readLiteralHeaderWithoutIndexingNewName() throws IOException {
       ByteString name = checkLowercase(readByteString());
       ByteString value = readByteString();
-      headerList.add(new Header(name, value));
+      addHeader(new Header(name, value));
     }
 
     private void readLiteralHeaderWithIncrementalIndexingIndexedName(int nameIndex)
@@ -276,8 +284,8 @@ final class Hpack {
     }
 
     /** index == -1 when new. */
-    private void insertIntoDynamicTable(int index, Header entry) {
-      headerList.add(entry);
+    private void insertIntoDynamicTable(int index, Header entry) throws IOException {
+      addHeader(entry);
 
       int delta = entry.hpackSize;
       if (index != -1) { // Index -1 == new header.
@@ -322,19 +330,25 @@ final class Hpack {
       }
 
       // This is a multibyte value. Read 7 bits at a time.
-      int result = prefixMask;
+      long result = prefixMask;
       int shift = 0;
+      int byteCount = 0;
       while (true) {
-        int b = readByte();
-        if ((b & 0x80) != 0) { // Equivalent to (b >= 128) since b is in [0..255].
-          result += (b & 0x7f) << shift;
-          shift += 7;
-        } else {
-          result += b << shift; // Last byte.
-          break;
+        // An Int.MAX_VALUE payload needs at most 5 continuation bytes after the prefix.
+        if (byteCount == 5) {
+          throw new IOException("HPACK integer overflow");
         }
+        int b = readByte();
+        byteCount++;
+        long increment = ((long) (b & 0x7f)) << shift;
+        if (increment > Integer.MAX_VALUE - result) {
+          throw new IOException("HPACK integer overflow");
+        }
+        result += increment;
+        if ((b & 0x80) == 0) break;
+        shift += 7;
       }
-      return result;
+      return (int) result;
     }
 
     /** Reads a potentially Huffman encoded byte string. */
@@ -343,10 +357,25 @@ final class Hpack {
       boolean huffmanDecode = (firstByte & 0x80) == 0x80; // 1NNNNNNN
       int length = readInt(firstByte, PREFIX_7_BITS);
 
+      // If the compressed or decompressed length exceeds the limit, don't even bother.
+      if (headerListByteCount + length > HEADER_LIMIT) {
+        throw new IOException("Header byte count limit of " + HEADER_LIMIT + " exceeded");
+      }
+
       if (huffmanDecode) {
         return ByteString.of(Huffman.get().decode(source.readByteArray(length)));
       } else {
         return source.readByteString(length);
+      }
+    }
+
+    private void addHeader(Header header) throws IOException {
+      headerList.add(header);
+
+      long headerSize = header.name.size() + header.value.size() + HEADER_ENTRY_OVERHEAD;
+      headerListByteCount += headerSize;
+      if (headerListByteCount > HEADER_LIMIT) {
+        throw new IOException("Header byte count limit of " + HEADER_LIMIT + " exceeded");
       }
     }
   }
