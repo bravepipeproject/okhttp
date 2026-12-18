@@ -66,6 +66,8 @@ jobs:
           cd ~/.m2/
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add repository
+          # Only add our own artifacts. Maven also downloads all dependencies
+          # (including the 125 MB Robolectric android-all jar) into ~/.m2.
+          git add repository/com/github/evermind-zz/okhttp3
           git commit -m "okhttp3-$GIT_TAG" || echo "No changes to commit"
           git push

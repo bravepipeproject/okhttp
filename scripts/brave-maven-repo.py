@@ -306,6 +306,19 @@ def create_repo_tarball(repo_dir, target_dir):
         raise RuntimeError(f"Failed to create tarball: {e}")
 
 
+def clean_maven_local_metadata():
+    """Removes Maven's local bookkeeping files so they aren't committed to the repo."""
+    group_dir = M2_REPO.joinpath(*ARGS.group.split("."))
+    if ARGS.dry_run or not group_dir.exists():
+        return
+    removed = 0
+    for metadata in group_dir.rglob("_remote.repositories"):
+        metadata.unlink()
+        removed += 1
+    if removed:
+        log(f"🧹 Removed {removed} _remote.repositories file(s) from {group_dir}")
+
+
 def print_published_artifacts():
     group_dir = M2_REPO.joinpath(*ARGS.group.split("."))
     if not group_dir.exists():
@@ -456,6 +469,7 @@ def main():
         else:
             publish_maven()
 
+        clean_maven_local_metadata()
         print_published_artifacts()
     finally:
         if ARGS.dry_run:
