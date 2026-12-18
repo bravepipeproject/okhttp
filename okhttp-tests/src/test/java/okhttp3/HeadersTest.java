@@ -860,4 +860,42 @@ public final class HeadersTest {
       assertEquals("value for name testDate == null", expected.getMessage());
     }
   }
+
+  /** CVE-2023-0833. Don't leak sensitive header values through toString(). */
+  @Test public void toStringRedactsSensitiveHeaders() {
+    Headers headers = new Headers.Builder()
+        .add("Authorization", "Basic dXNlcjpwYXNzd29yZA==")
+        .add("Cookie", "session=secret")
+        .add("Proxy-Authorization", "Basic cHJveHk=")
+        .add("Set-Cookie", "session=secret")
+        .add("Content-Type", "text/plain")
+        .build();
+
+    String string = headers.toString();
+    assertFalse(string, string.contains("secret"));
+    assertFalse(string, string.contains("dXNlcjpwYXNzd29yZA=="));
+    assertFalse(string, string.contains("cHJveHk="));
+    assertTrue(string, string.contains("Authorization: ██"));
+    assertTrue(string, string.contains("Content-Type: text/plain"));
+    assertTrue(string, headers.toMultimap().toString().contains("session=secret"));
+  }
+
+  /** CVE-2023-0833. Don't leak sensitive header values through exception messages. */
+  @Test public void sensitiveHeaderValueNotInException() {
+    try {
+      new Headers.Builder().add("Authorization", "secret\u0000");
+      fail();
+    } catch (IllegalArgumentException expected) {
+      assertFalse(expected.getMessage(), expected.getMessage().contains("secret"));
+    }
+  }
+
+  @Test public void nonSensitiveHeaderValueInException() {
+    try {
+      new Headers.Builder().add("Content-Type", "text/plain\u0000");
+      fail();
+    } catch (IllegalArgumentException expected) {
+      assertTrue(expected.getMessage(), expected.getMessage().contains("text/plain"));
+    }
+  }
 }

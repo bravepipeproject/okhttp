@@ -168,10 +168,28 @@ public final class Headers {
     return Arrays.hashCode(namesAndValues);
   }
 
+  /**
+   * Returns header names and values. The names and values are separated by {@code ": "} and each
+   * pair is followed by a newline character {@code "\n"}.
+   *
+   * <p>Sensitive headers are redacted:
+   *
+   * <ul>
+   *   <li>{@code Authorization}
+   *   <li>{@code Cookie}
+   *   <li>{@code Proxy-Authorization}
+   *   <li>{@code Set-Cookie}
+   * </ul>
+   *
+   * <p>To get all headers as a human-readable string use {@link #toMultimap()}.
+   */
   @Override public String toString() {
     StringBuilder result = new StringBuilder();
     for (int i = 0, size = size(); i < size; i++) {
-      result.append(name(i)).append(": ").append(value(i)).append("\n");
+      String name = name(i);
+      result.append(name).append(": ")
+          .append(Util.isSensitiveHeader(name) ? "██" : value(i))
+          .append("\n");
     }
     return result.toString();
   }
@@ -270,7 +288,8 @@ public final class Headers {
       char c = value.charAt(i);
       if ((c <= '\u001f' && c != '\t') || c >= '\u007f') {
         throw new IllegalArgumentException(Util.format(
-            "Unexpected char %#04x at %d in %s value: %s", (int) c, i, name, value));
+            "Unexpected char %#04x at %d in %s value", (int) c, i, name)
+            + (Util.isSensitiveHeader(name) ? "" : ": " + value));
       }
     }
   }
