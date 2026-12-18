@@ -20,9 +20,49 @@ fork was found, so these backports live here.
 | CVE-2023-0833 | GHSA-8fhc-q55v-jvx2 | `Headers` | Fixed. Upstream fix in 4.9.2 (`1fd7c0afd`), backported: sensitive header values are redacted from `toString()` and exception messages. |
 | CVE-2023-3635 | GHSA-w33c-445m-f8w7 | Okio `GzipSource` | Fixed by upgrading Okio from 1.15.0 to 1.17.6, the patched 1.x release. |
 | CVE-2026-129482 | Certificate pinning bypass via trailing-dot hostnames | `CertificatePinner` | Fixed. Upstream fix `30aa58976` (after 5.5.1), backported to the 3.12 pin matcher. |
+| CVE-2026-111943 | Compromised emSign intermediate certificates | `CertificateBlocklist` | Fixed. Upstream fix `fb34d4da7`, backported: certificates with known-compromised public keys are rejected after hostname verification. Important on KitKat, whose trust store is frozen. |
 | CVE-2023-3782 | OkHttp Brotli decompression bomb | `okhttp-brotli` | Mitigated. Upstream has no fix (issue 7738; the limit was reverted in PR 8229). The backported `okhttp-brotli` module bounds decompression (10 MiB by default, configurable). |
 | CVE-2026-111497 | Brotli decoder out-of-bounds write (Google Brotli C 1.0.3-1.2.0) | `org.brotli:dec` | Not applicable as a memory-safety issue: `org.brotli:dec:0.1.2` is a pure-Java decoder, so out-of-bounds access raises `ArrayIndexOutOfBoundsException` instead of corrupting memory. The interceptor converts decoder runtime exceptions to `IOException` and bounds output. |
 | CVE-2020-8927 | Brotli C decoder heap overflow before 1.0.9 | `org.brotli:dec` | Not applicable to the pure-Java decoder for the same reason. Bounded output limits the practical impact. |
+
+## Hardening backports without a CVE
+
+These are security-relevant fixes upstream made after 3.14.9:
+
+* **HPACK integer overflow** (`b938a8c60`): a crafted HTTP/2 integer could
+  wrap to a negative or small positive value, bypassing header index checks
+  or turning a string length into a huge allocation.
+* **HTTP/2 header list limit** (`332f403e5`, `86597b30e`): the accumulated
+  header list is capped at 256 KiB, including the RFC 9113 per-entry
+  overhead, before strings are read into memory.
+* **HTTP/2 SETTINGS are unsigned** (`73472975c`): values like `0xffffffff`
+  became `-1` and slipped past range checks into flow-control state.
+* **Proxy CONNECT retry limit** (`1cc1d53fd`): a proxy that keeps answering
+  407 without `Connection: close` can no longer trap the tunnel loop.
+* **CR and LF in quoted MediaType parameters** (`adb7f2a50`): these could
+  smuggle content into anything that re-serializes a media type.
+
+## Reviewed and not applicable
+
+* **Unpaired UTF-16 surrogates in hostnames** (`14b1a9cd9`): the 3.12
+  `isAscii` already walks characters instead of counting UTF-8 bytes, so
+  surrogates are rejected.
+* **IP canonicalization in `verifyIpAddress`** (`f258f7a14`): 3.12 compares
+  the subject alternative name text case-insensitively; it has no
+  canonicalization step that can return null.
+* **Redirect scheme change connection reuse** (`c5000e603`): `Address`
+  equality already distinguishes http from https through the SSL socket
+  factory.
+* **DNS message infinite loop** (`25724c182`): 3.12's `DnsRecordCodec` does
+  not follow compression pointers, so it has no loop to exploit.
+* **BasicCertificateChainCleaner max intermediates** (`a867b5c4b`): 3.12's
+  cleaner is already bounded by `MAX_SIGNERS = 9`; the extra
+  `basicConstraints` check is defense in depth that was not backported.
+* **Global BouncyCastle provider install in HeldCertificate** (`6aae409a3`):
+  `okhttp-tls` is a development/test utility and the provider install is a
+  global side effect, but it is not a remote exposure.
+* **HTTP/2 Rapid Reset**: upstream has no client-side fix; the attack
+  targets servers.
 
 ## Reviewed and not backported
 

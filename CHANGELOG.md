@@ -12,6 +12,12 @@ _Security backports for Android 4.4 (KitKat) and Java 7. See `SECURITY-BACKPORTS
     redacted.
  *  Fix CVE-2023-3635: upgrade Okio to 1.17.6 to fix a denial of service in `GzipSource`.
  *  Fix CVE-2026-129482: certificate pins were skipped for hostnames with a trailing dot.
+ *  Fix CVE-2026-111943: reject known-compromised emSign intermediate certificates, which
+    matters on platforms with frozen trust stores.
+ *  Harden HTTP/2 against malicious servers: reject overflowing HPACK integers, cap the
+    header list at 256 KiB, and read SETTINGS values as unsigned 32-bit.
+ *  Limit proxy CONNECT authentication retries and reject CR/LF in quoted MediaType
+    parameters.
  *  New: `okhttp-brotli` module backported from 4.x, with bounded decompression to mitigate
     CVE-2023-3782.
 
