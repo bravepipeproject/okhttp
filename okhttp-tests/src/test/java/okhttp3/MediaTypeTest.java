@@ -204,6 +204,27 @@ public class MediaTypeTest {
     assertEquals("text/plain;", mediaType.toString());
   }
 
+  @Test public void testCarriageReturnInQuotedParameter() {
+    String parameter = "a=\"x\ry\"";
+    String input = "text/plain; " + parameter;
+    assertInvalid(input, "Parameter is not formatted correctly: \"" + parameter + "\" for: \""
+        + input + "\"");
+  }
+
+  @Test public void testLineFeedInQuotedParameter() {
+    String parameter = "a=\"x\ny\"";
+    String input = "text/plain; " + parameter;
+    assertInvalid(input, "Parameter is not formatted correctly: \"" + parameter + "\" for: \""
+        + input + "\"");
+  }
+
+  @Test public void testCrLfInQuotedParameter() {
+    String parameter = "a=\"x\r\ny\"";
+    String input = "text/plain; " + parameter;
+    assertInvalid(input, "Parameter is not formatted correctly: \"" + parameter + "\" for: \""
+        + input + "\"");
+  }
+
   private void assertMediaType(String string) {
     assertEquals(string, parse(string).toString());
   }
