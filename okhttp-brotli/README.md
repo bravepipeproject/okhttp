@@ -14,7 +14,7 @@ OkHttpClient client = new OkHttpClient.Builder()
 ```
 
 ```groovy
-implementation("com.squareup.okhttp3:okhttp-brotli:3.12.14-SNAPSHOT")
+implementation("com.github.evermind-zz.okhttp3:okhttp-brotli:3.12.13.1-unofficial")
 ```
 
 Decompression is bounded to 10 MiB per response by default to defend against

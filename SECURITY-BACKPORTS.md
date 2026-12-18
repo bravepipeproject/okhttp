@@ -12,6 +12,22 @@ non-security fixes. Even 3.14.9, the last 3.x release, predates the 2021, 2023
 and 2026 fixes and still depends on Okio 1.17.2. No maintained 3.12.x security
 fork was found, so these backports live here.
 
+## Coordinates
+
+This fork is published as `com.github.evermind-zz.okhttp3`, version
+`3.12.13.1-unofficial`. The Java packages remain `okhttp3.*`; only the Maven
+coordinates differ from upstream. Artifacts are served from
+[bravepipeproject/maven-repo](https://github.com/bravepipeproject/maven-repo):
+
+```groovy
+repositories {
+  maven { url "https://raw.githubusercontent.com/bravepipeproject/maven-repo/master/repository" }
+}
+dependencies {
+  implementation "com.github.evermind-zz.okhttp3:okhttp:3.12.13.1-unofficial"
+}
+```
+
 ## Backported fixes
 
 | CVE | Upstream advisory | Affected component | Status |

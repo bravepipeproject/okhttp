@@ -4,9 +4,9 @@
   <modelVersion>4.0.0</modelVersion>
 
   <parent>
-    <groupId>com.squareup.okhttp3</groupId>
+    <groupId>com.github.evermind-zz.okhttp3</groupId>
     <artifactId>parent</artifactId>
-    <version>3.12.14-SNAPSHOT</version>
+    <version>3.12.13.1-unofficial</version>
   </parent>
 
   <artifactId>okhttp-testing-support</artifactId>
