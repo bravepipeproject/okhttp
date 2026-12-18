@@ -62,6 +62,7 @@ import okhttp3.internal.http2.Http2Codec;
 import okhttp3.internal.http2.Http2Connection;
 import okhttp3.internal.http2.Http2Stream;
 import okhttp3.internal.platform.Platform;
+import okhttp3.internal.tls.CertificateBlocklist;
 import okhttp3.internal.tls.OkHostnameVerifier;
 import okhttp3.internal.ws.RealWebSocket;
 import okio.BufferedSink;
@@ -217,7 +218,7 @@ public final class RealConnection extends Http2Connection.Listener implements Co
     HttpUrl url = tunnelRequest.url();
     for (int i = 0; i < MAX_TUNNEL_ATTEMPTS; i++) {
       connectSocket(connectTimeout, readTimeout, call, eventListener);
-      tunnelRequest = createTunnel(readTimeout, writeTimeout, tunnelRequest, url);
+      tunnelRequest = createTunnel(readTimeout, writeTimeout, tunnelRequest, url, i);
 
       if (tunnelRequest == null) break; // Tunnel successfully created.
 
@@ -338,6 +339,13 @@ public final class RealConnection extends Http2Connection.Listener implements Co
         }
       }
 
+      // Check that the certificate is not one that has been compromised. Old platforms may still
+      // trust these certificates because they no longer receive trust store updates.
+      if (CertificateBlocklist.isBlocklisted(unverifiedHandshake)) {
+        throw new SSLPeerUnverifiedException(
+            "Hostname " + address.url().host() + " not verified (blocklisted by OkHttp)");
+      }
+
       // Check that the certificate pinner is satisfied by the certificates presented.
       address.certificatePinner().check(address.url().host(),
           unverifiedHandshake.peerCertificates());
@@ -371,8 +379,16 @@ public final class RealConnection extends Http2Connection.Listener implements Co
    * To make an HTTPS connection over an HTTP proxy, send an unencrypted CONNECT request to create
    * the proxy connection. This may need to be retried if the proxy requires authorization.
    */
+  /**
+   * To make an HTTPS connection over an HTTP proxy, send an unencrypted CONNECT request to create
+   * the proxy connection. This may need to be retried if the proxy requires authorization.
+   *
+   * <p>Retries on the same connection (when the proxy does not send {@code Connection: close})
+   * share the same {@link #MAX_TUNNEL_ATTEMPTS} budget as reconnects after {@code Connection:
+   * close}, so a misbehaving proxy cannot trap this loop indefinitely.
+   */
   private Request createTunnel(int readTimeout, int writeTimeout, Request tunnelRequest,
-      HttpUrl url) throws IOException {
+      HttpUrl url, int tunnelAttempts) throws IOException {
     // Make an SSL Tunnel on the first message pair of each SSL + proxy connection.
     String requestLine = "CONNECT " + Util.hostHeader(url, true) + " HTTP/1.1";
     while (true) {
@@ -411,6 +427,13 @@ public final class RealConnection extends Http2Connection.Listener implements Co
 
           if ("close".equalsIgnoreCase(response.header("Connection"))) {
             return tunnelRequest;
+          }
+
+          // Count retries on this same connection against the shared attempt budget.
+          tunnelAttempts++;
+          if (tunnelAttempts >= MAX_TUNNEL_ATTEMPTS) {
+            throw new ProtocolException(
+                "Too many tunnel connections attempted: " + MAX_TUNNEL_ATTEMPTS);
           }
           break;
 
