@@ -2744,6 +2744,31 @@ public final class CallTest {
     assertNull(get.getHeader("Proxy-Authorization"));
   }
 
+  /** A proxy that keeps challenging CONNECT must not trap the tunnel loop forever. */
+  @Test public void proxyConnectAuthRetriesAreLimited() throws Exception {
+    for (int i = 0; i < 30; i++) {
+      server.enqueue(new MockResponse()
+          .setResponseCode(407)
+          .addHeader("Proxy-Authenticate: Basic realm=\"localhost\""));
+    }
+
+    client = client.newBuilder()
+        .proxy(server.toProxyAddress())
+        .proxyAuthenticator(new RecordingOkAuthenticator("password", "Basic"))
+        .callTimeout(10, TimeUnit.SECONDS)
+        .build();
+
+    Request request = new Request.Builder()
+        .url("https://android.com/foo")
+        .build();
+    try {
+      client.newCall(request).execute();
+      fail();
+    } catch (ProtocolException expected) {
+      assertEquals("Too many tunnel connections attempted: 21", expected.getMessage());
+    }
+  }
+
   /** Confirm that the proxy authenticator works for unencrypted HTTP proxies. */
   @Test public void httpProxyAuthenticate() throws Exception {
     server.enqueue(new MockResponse()
