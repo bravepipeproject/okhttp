@@ -286,6 +286,11 @@ public final class CertificatePinner {
     }
 
     boolean matches(String hostname) {
+      // A hostname may carry a trailing dot for an absolute DNS name. A pin's pattern is
+      // developer-authored and never has one, so normalize to avoid silently skipping the pin.
+      if (hostname.endsWith(".")) {
+        hostname = hostname.substring(0, hostname.length() - 1);
+      }
       if (pattern.startsWith(WILDCARD)) {
         int firstDot = hostname.indexOf('.');
         return (hostname.length() - firstDot - 1) == canonicalHostname.length()

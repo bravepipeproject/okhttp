@@ -227,6 +227,22 @@ public final class CertificatePinnerTest {
     assertEquals(expectedPins, certificatePinner.findMatchingPins("first.com"));
   }
 
+  /** CVE-2026-129482. A trailing dot marks an absolute DNS name and must not skip the pin. */
+  @Test public void findMatchingPinsNormalizesTrailingDot() {
+    CertificatePinner certificatePinner = new CertificatePinner.Builder()
+        .add("example.com", certA1Sha256Pin)
+        .add("*.example.com", certB1Sha256Pin)
+        .build();
+
+    List<Pin> expectedPins = Arrays.asList(
+        new Pin("example.com", certA1Sha256Pin));
+    assertEquals(expectedPins, certificatePinner.findMatchingPins("example.com."));
+
+    List<Pin> expectedWildcardPins = Arrays.asList(
+        new Pin("*.example.com", certB1Sha256Pin));
+    assertEquals(expectedWildcardPins, certificatePinner.findMatchingPins("a.example.com."));
+  }
+
   @Test public void successfulFindMatchingPinsForWildcardAndDirectCertificates() {
     CertificatePinner certificatePinner = new CertificatePinner.Builder()
         .add("*.example.com", certA1Sha256Pin)
