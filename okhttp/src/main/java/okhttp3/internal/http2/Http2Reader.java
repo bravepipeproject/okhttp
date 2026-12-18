@@ -255,7 +255,7 @@ final class Http2Reader implements Closeable {
     Settings settings = new Settings();
     for (int i = 0; i < length; i += 6) {
       int id = source.readShort() & 0xFFFF;
-      int value = source.readInt();
+      long value = source.readInt() & 0xffffffffL; // Setting values are unsigned 32-bit.
 
       switch (id) {
         case 1: // SETTINGS_HEADER_TABLE_SIZE
@@ -270,7 +270,7 @@ final class Http2Reader implements Closeable {
           break;
         case 4: // SETTINGS_INITIAL_WINDOW_SIZE
           id = 7; // Renumbered in draft 10.
-          if (value < 0) {
+          if (value > Integer.MAX_VALUE) {
             throw ioException("PROTOCOL_ERROR SETTINGS_INITIAL_WINDOW_SIZE > 2^31 - 1");
           }
           break;
@@ -284,7 +284,8 @@ final class Http2Reader implements Closeable {
         default:
           break; // Must ignore setting with unknown id.
       }
-      settings.set(id, value);
+      // Settings holds ints. Anything past 2^31 - 1 is a size or count larger than we'd ever use.
+      settings.set(id, (int) Math.min(value, Integer.MAX_VALUE));
     }
     handler.settings(false, settings);
   }

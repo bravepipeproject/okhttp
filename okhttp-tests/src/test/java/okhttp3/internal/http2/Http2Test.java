@@ -321,8 +321,25 @@ public final class Http2Test {
       reader.nextFrame(false, new BaseTestHandler());
       fail();
     } catch (IOException e) {
-      assertEquals("PROTOCOL_ERROR SETTINGS_MAX_FRAME_SIZE: -2147483648", e.getMessage());
+      assertEquals("PROTOCOL_ERROR SETTINGS_MAX_FRAME_SIZE: 2147483648", e.getMessage());
     }
+  }
+
+  @Test public void readSettingsFrameHeaderTableSizeAbove2To31() throws IOException {
+    writeMedium(frame, 6); // 2 for the code and 4 for the value
+    frame.writeByte(Http2.TYPE_SETTINGS);
+    frame.writeByte(Http2.FLAG_NONE);
+    frame.writeInt(0); // Settings are always on the connection stream 0.
+    frame.writeShort(1); // SETTINGS_HEADER_TABLE_SIZE
+    frame.writeInt(0xffffffff);
+
+    final Settings peerSettings = new Settings();
+    reader.nextFrame(false, new BaseTestHandler() {
+      @Override public void settings(boolean clearPrevious, Settings settings) {
+        peerSettings.merge(settings);
+      }
+    });
+    assertEquals(Integer.MAX_VALUE, peerSettings.get(Settings.HEADER_TABLE_SIZE));
   }
 
   @Test public void readSettingsFrameTooShortFrameLength() throws IOException {
