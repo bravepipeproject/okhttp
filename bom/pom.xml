@@ -42,6 +42,11 @@
       </dependency>
       <dependency>
         <groupId>${project.groupId}</groupId>
+        <artifactId>okhttp-brotli</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>${project.groupId}</groupId>
         <artifactId>okhttp-testing-support</artifactId>
         <version>${project.version}</version>
       </dependency>

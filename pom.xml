@@ -34,6 +34,8 @@
 
     <module>okhttp-dnsoverhttps</module>
 
+    <module>okhttp-brotli</module>
+
     <module>okcurl</module>
     <module>mockwebserver</module>
     <module>bom</module>
@@ -92,6 +94,11 @@
         <groupId>com.squareup.okio</groupId>
         <artifactId>okio</artifactId>
         <version>${okio.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>org.brotli</groupId>
+        <artifactId>dec</artifactId>
+        <version>${brotli.version}</version>
       </dependency>
       <dependency>
         <groupId>com.google.code.findbugs</groupId>
