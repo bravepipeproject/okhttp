@@ -1,6 +1,20 @@
 Change Log
 ==========
 
+## Unreleased (3.12.x security backports)
+
+_Security backports for Android 4.4 (KitKat) and Java 7. See `SECURITY-BACKPORTS.md` for details._
+
+ *  Fix CVE-2021-0341: `OkHostnameVerifier` could accept a certificate for the wrong domain
+    because non-ASCII hostnames were lower-cased into ASCII ones.
+ *  Fix CVE-2023-0833: `Headers.toString()` and header validation exceptions could leak sensitive
+    header values. `Authorization`, `Cookie`, `Proxy-Authorization` and `Set-Cookie` are now
+    redacted.
+ *  Fix CVE-2023-3635: upgrade Okio to 1.17.6 to fix a denial of service in `GzipSource`.
+ *  Fix CVE-2026-129482: certificate pins were skipped for hostnames with a trailing dot.
+ *  New: `okhttp-brotli` module backported from 4.x, with bounded decompression to mitigate
+    CVE-2023-3782.
+
 ## Version 3.12.0
 
 _2018-11-16_
