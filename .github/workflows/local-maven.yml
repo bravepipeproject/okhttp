@@ -5,7 +5,9 @@ on:
   workflow_dispatch:
   push:
     tags:
-      - '*'
+      # Do not use '*': this fork contains all upstream OkHttp tags, and pushing
+      # them would publish a bogus artifact for every one.
+      - '*unofficial*'
 
 jobs:
   publish:
@@ -28,6 +30,8 @@ jobs:
         uses: actions/checkout@v4
         with:
           path: build-repo
+          # Full history so "git describe --tags" can resolve the version.
+          fetch-depth: 0
 
       - name: Set up JDK
         uses: actions/setup-java@v4
