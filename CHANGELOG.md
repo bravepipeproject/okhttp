@@ -18,6 +18,13 @@ _Security backports for Android 4.4 (KitKat) and Java 7. See `SECURITY-BACKPORTS
     header list at 256 KiB, and read SETTINGS values as unsigned 32-bit.
  *  Limit proxy CONNECT authentication retries and reject CR/LF in quoted MediaType
     parameters.
+ *  Fix a WebSocket connection leak when the handshake fails or `onOpen()` throws.
+ *  Fix quadratic behaviour in `Dispatcher` when many calls are in flight.
+ *  Fix cancellation while HTTP/2 request headers are being sent, and keep `TE: trailers`.
+ *  Fix `Response.peekBody()` so it no longer consumes the response.
+ *  Don't crash on IPv4-mapped IPv6 hosts.
+ *  Catch `IllegalArgumentException` thrown by Android TLS internals.
+ *  Update the Public Suffix List.
  *  New: `okhttp-brotli` module backported from 4.x, with bounded decompression to mitigate
     CVE-2023-3782.
 

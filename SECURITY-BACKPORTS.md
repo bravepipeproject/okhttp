@@ -42,6 +42,27 @@ These are security-relevant fixes upstream made after 3.14.9:
 * **CR and LF in quoted MediaType parameters** (`adb7f2a50`): these could
   smuggle content into anything that re-serializes a media type.
 
+## Additional upstream fixes
+
+These are not security advisories, but they fix crashes, hangs or resource
+leaks that matter on long-lived 3.12 deployments:
+
+* Dispatcher quadratic call promotion (`56f55d991`).
+* WebSocket connection leaks (`b4fef0f1b`, `ea957f605`).
+* HTTP/2 cancellation race, volatile stream and `TE: trailers`
+  (`371b9f83d`, `78a52d05c`, `1b6e9ff30`).
+* `Response.peekBody()` consumed the response (`40c0c47bf`).
+* IPv4-mapped IPv6 crash (`8c2a4cfff`).
+* Android TLS `IllegalArgumentException` (`fd6a77e9e`).
+* Public Suffix List refresh (`6c44dd817`).
+
+Some later fixes were already present in 3.12.13 (late-cancel response
+closing, degraded-ping crash handling, atomic SETTINGS, incoming-byte leak on
+close, multipart non-ASCII filenames, HTTP/2 ping health checks). Others don't
+map to 3.12's architecture (`ExchangeFinder`/`Transmitter` route locking and
+the Exchange-based WebSocket fix), and `Throwable.addSuppressed` was left out
+because the build checks Java 6 API signatures.
+
 ## Reviewed and not applicable
 
 * **Unpaired UTF-16 surrogates in hostnames** (`14b1a9cd9`): the 3.12
