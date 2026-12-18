@@ -25,6 +25,7 @@ import javax.net.ssl.SSLSession;
 import javax.security.auth.x500.X500Principal;
 import okhttp3.FakeSSLSession;
 import okhttp3.internal.Util;
+import okhttp3.tls.HeldCertificate;
 import org.junit.Ignore;
 import org.junit.Test;
 
@@ -540,6 +541,28 @@ public final class HostnameVerifierTest {
     assertFalse(Util.verifyAsIpAddress("localhost"));
     assertFalse(Util.verifyAsIpAddress("squareup.com"));
     assertFalse(Util.verifyAsIpAddress("www.nintendo.co.jp"));
+  }
+
+  /**
+   * CVE-2021-0341. Lower-casing a non-ASCII hostname can turn it into a different ASCII hostname:
+   * U+212A KELVIN SIGN lower-cases to "k" and U+2121 TELEPHONE SIGN lower-cases to "tel".
+   */
+  @Test public void verifyNonAsciiHost() throws Exception {
+    HeldCertificate heldCertificate = new HeldCertificate.Builder()
+        .addSubjectAlternativeName("k")
+        .build();
+    X509Certificate certificate = heldCertificate.certificate();
+
+    assertTrue(OkHostnameVerifier.INSTANCE.verify("k", certificate));
+    assertFalse(OkHostnameVerifier.INSTANCE.verify("\u212A", certificate));
+    assertFalse(verifier.verify("\u212A", new FakeSSLSession(certificate)));
+  }
+
+  @Test public void asciiToLowercase() {
+    assertEquals("example.com", OkHostnameVerifier.asciiToLowercase("EXAMPLE.com"));
+    assertEquals("\u212A", OkHostnameVerifier.asciiToLowercase("\u212A"));
+    assertTrue(OkHostnameVerifier.isAscii("example.com"));
+    assertFalse(OkHostnameVerifier.isAscii("\u212A"));
   }
 
   private X509Certificate certificate(String certificate) throws Exception {

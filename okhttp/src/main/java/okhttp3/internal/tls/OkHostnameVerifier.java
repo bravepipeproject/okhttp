@@ -44,6 +44,9 @@ public final class OkHostnameVerifier implements HostnameVerifier {
 
   @Override
   public boolean verify(String host, SSLSession session) {
+    if (!isAscii(host)) {
+      return false;
+    }
     try {
       Certificate[] certificates = session.getPeerCertificates();
       return verify(host, (X509Certificate) certificates[0]);
@@ -71,7 +74,7 @@ public final class OkHostnameVerifier implements HostnameVerifier {
 
   /** Returns true if {@code certificate} matches {@code hostname}. */
   private boolean verifyHostname(String hostname, X509Certificate certificate) {
-    hostname = hostname.toLowerCase(Locale.US);
+    hostname = asciiToLowercase(hostname);
     List<String> altNames = getSubjectAltNames(certificate, ALT_DNS_NAME);
     for (String altName : altNames) {
       if (verifyHostname(hostname, altName)) {
@@ -120,6 +123,23 @@ public final class OkHostnameVerifier implements HostnameVerifier {
   }
 
   /**
+   * This is like {@link String#toLowerCase(Locale)} except that it does nothing if the input
+   * contains any non-ASCII characters. We want to avoid lower casing special chars like U+212A
+   * (Kelvin symbol) because they can return ASCII characters that match real hostnames.
+   */
+  static String asciiToLowercase(String s) {
+    return isAscii(s) ? s.toLowerCase(Locale.US) : s;
+  }
+
+  /** Returns true if {@code s} is ASCII encoded (0-127). */
+  static boolean isAscii(String s) {
+    for (int i = 0, length = s.length(); i < length; i++) {
+      if (s.charAt(i) > '\u007f') return false;
+    }
+    return true;
+  }
+
+  /**
    * Returns {@code true} iff {@code hostname} matches the domain name {@code pattern}.
    *
    * @param hostname lower-case host name.
@@ -157,7 +177,7 @@ public final class OkHostnameVerifier implements HostnameVerifier {
     }
     // hostname and pattern are now absolute domain names.
 
-    pattern = pattern.toLowerCase(Locale.US);
+    pattern = asciiToLowercase(pattern);
     // hostname and pattern are now in lower case -- domain names are case-insensitive.
 
     if (!pattern.contains("*")) {
